@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graphify'dan kendi MCP sunucumuza</title>
+<style>
+:root{
+  --canvas:#d5c4a1;--bg:#fbf1c7;--bar:#ebdbb2;--soft:#f2e5bc;--line:#d5c4a1;
+  --text:#3c3836;--sub:#504945;--ov:#7c6f64;
+  --acc:#af3a03;--green:#79740e;--red:#9d0006;--amber:#b57614
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--canvas);color:var(--text);font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace}
+a{color:var(--acc)}
+.deck{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;outline:none}
+.stage{width:1280px;height:720px;position:relative;transform-origin:center center;flex:none}
+.slide{position:absolute;inset:0;padding:70px 80px 58px;background:var(--bg);display:none;flex-direction:column;justify-content:center;overflow:hidden;border:1px solid var(--line);border-radius:10px;box-shadow:0 24px 60px rgba(60,56,54,.22)}
+.slide.active{display:flex}
+.slide:before{content:"~/sunum/graphify-to-mcp — zsh";position:absolute;left:0;right:0;top:0;height:34px;line-height:34px;text-align:center;font-size:13px;color:var(--ov);background:var(--bar) no-repeat;background-image:radial-gradient(circle,#bdae93 5.5px,transparent 6px),radial-gradient(circle,#bdae93 5.5px,transparent 6px),radial-gradient(circle,#bdae93 5.5px,transparent 6px);background-size:14px 14px;background-position:16px 10px,36px 10px,56px 10px;border-bottom:1px solid var(--line)}
+.slide:after{content:" " attr(data-n) " │ " attr(data-title);position:absolute;left:0;right:0;bottom:0;height:28px;line-height:28px;font-size:13px;color:var(--bg);background:var(--text);padding-left:0;white-space:pre}
+h1{font-size:58px;line-height:1.12;margin:0 0 26px;letter-spacing:-.02em;font-weight:700}
+h1:before{content:"$ ";color:var(--ov);font-weight:400}
+h1:after{content:"▍";color:var(--acc);font-weight:400;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+h2{font-size:30px;line-height:1.25;margin:0 0 14px;letter-spacing:-.01em;font-weight:700;max-width:1100px;padding-left:1.3em;text-indent:-1.3em}
+h2:before{content:"❯ ";color:var(--acc)}
+h1 em,h2 em{font-style:normal;color:var(--acc)}
+p{margin:0 0 12px;line-height:1.55}
+b{color:var(--text)}
+.eyebrow{color:var(--ov);text-transform:lowercase;font-size:15px;margin:0 0 12px;font-weight:400}
+.eyebrow:before{content:"# "}
+.lead{font-size:17.5px;line-height:1.6;color:var(--sub);max-width:1100px;margin:0 0 24px}
+.small{font-size:14px;line-height:1.55;color:var(--ov);margin:18px 0 0}
+.small:before{content:"// "}
+ul,ol{margin:0;padding:0;list-style:none}
+li{margin:0 0 12px;line-height:1.55;font-size:17px;padding-left:26px;position:relative}
+li:before{content:"›";position:absolute;left:4px;top:0;color:var(--acc);font-weight:700}
+.cols{display:grid;gap:20px;grid-template-columns:1fr 1fr}
+.cols.c3{grid-template-columns:repeat(3,1fr)}
+.cols.wide{grid-template-columns:1.1fr .9fr;align-items:center}
+.card{background:var(--soft);border:1px solid var(--line);border-left:3px solid var(--ov);border-radius:4px;padding:16px 20px}
+.card h3{margin:0 0 8px;font-size:15px;font-weight:700;color:var(--text)}
+.card h3:before{content:"▸ ";color:var(--ov)}
+.card p{font-size:15.5px;line-height:1.55;margin:0;color:var(--sub)}
+.card.bad{border-left-color:var(--red)}.card.bad h3,.card.bad h3:before{color:var(--red)}
+.card.good{border-left-color:var(--green)}.card.good h3,.card.good h3:before{color:var(--green)}
+.card.warn{border-left-color:var(--amber)}.card.warn h3,.card.warn h3:before{color:var(--amber)}
+code,pre{font-family:inherit}
+code{color:var(--green);font-weight:600;white-space:nowrap}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:16px 20px;margin:0;font-size:14.5px;line-height:1.6;overflow:auto;color:var(--text)}
+pre .k{color:var(--acc)}pre .s{color:var(--green)}pre .c{color:#928374}
+.quote{margin-top:22px;border-left:3px solid var(--acc);padding:6px 18px;font-size:17px;line-height:1.55;color:var(--text)}
+.quote:before{content:"> ";color:var(--acc);font-weight:700}
+.chip{font-weight:700;font-size:.9em;margin:0 3px}
+.chip:before{content:"["}.chip:after{content:"]"}
+.chip.ok{color:var(--green)}.chip.warn{color:var(--amber)}.chip.bad{color:var(--red)}.chip.info{color:var(--acc)}
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:16px;margin-top:20px}
+.pill{padding:6px 12px;border:1px solid var(--line);border-radius:4px;background:var(--soft);color:var(--sub)}
+.arr{color:var(--ov)}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{border-bottom:1px dashed var(--line);padding:10px 12px;text-align:left;vertical-align:top;line-height:1.5}
+th{color:var(--ov);font-size:13px;font-weight:400;text-transform:lowercase;border-bottom:1px solid var(--ov)}
+td:first-child{font-weight:700;white-space:nowrap}
+tr.hl td{color:var(--acc)}
+tr.hl td:first-child:before{content:"→ "}
+.bars{display:grid;gap:8px;margin:6px 0 12px}
+.bar{display:grid;grid-template-columns:120px 1fr;align-items:center;gap:10px;font-size:14px;color:var(--sub)}
+.bar .t{height:28px;border-radius:2px;display:flex;align-items:center;padding-left:10px;font-weight:700;font-size:13.5px}
+.bar .t.g{background:var(--green);color:var(--bg)}.bar .t.f{background:var(--line);color:var(--text)}
+.steps{display:flex;gap:12px}.steps .step{flex:1 1 0}
+.step{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:16px;font-size:15px;line-height:1.55;color:var(--sub)}
+.step b{display:block;margin-bottom:10px;color:var(--acc);font-size:16px}
+.step b:before{content:"["}.step b:after{content:"]"}
+.num{counter-reset:n}.num li{counter-increment:n;padding-left:44px}
+.num li:before{content:"[" counter(n) "]";left:0;font-size:16px}
+svg{max-width:100%;height:auto}
+/* chrome */
+.ui{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){h1:after{animation:none}}
+/* narrow screens: scrolling page */
+body.scroll{overflow:auto}
+body.scroll .deck{position:static;display:block;overflow:visible}
+body.scroll .stage{width:auto;height:auto;transform:none!important;display:block}
+body.scroll .slide{display:flex;position:relative;inset:auto;height:auto;margin:14px;padding:52px 18px 44px;max-width:calc(100vw - 28px);justify-content:flex-start;box-shadow:none}
+body.scroll .cols,body.scroll .cols.c3,body.scroll .cols.wide{grid-template-columns:1fr}body.scroll .steps{flex-direction:column}
+body.scroll h1{font-size:32px}body.scroll h2{font-size:21px}body.scroll .lead{font-size:15px}
+body.scroll li{font-size:15px}body.scroll .quote{font-size:15px}
+body.scroll table,body.scroll pre{display:block;overflow-x:auto;max-width:100%;font-size:13px}
+body.scroll code{white-space:normal}
+/* print: one slide per page */
+body.printall .deck{position:static;display:block;overflow:visible}
+body.printall .stage{transform:none!important}
+body.printall .slide{display:flex;position:relative;margin:0 auto 20px}
+@media print{
+  @page{size:1280px 720px;margin:0}
+  html,body{background:var(--bg)}
+  .deck{position:static!important;display:block!important;overflow:visible!important}
+  .stage{transform:none!important;width:1280px;height:auto}
+  .slide{display:flex!important;position:relative!important;width:1280px;height:720px;break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .slide:last-of-type{break-after:auto;page-break-after:auto}
+  .slide{contain:size layout paint}
+  h1:after{animation:none}
+}
+</style>
+</head>
+<body>
+<div class="ui" id="bar"></div>
+<div class="ui" id="count" aria-hidden="true"></div>
+<div class="sr" id="live" aria-live="polite"></div>
+
+<main class="deck" tabindex="0" aria-label="Sunum">
+<div class="stage">
+
+<!-- 1 -->
+<section class="slide" data-title="Başlık">
+  <p class="eyebrow">Bir yolculuk</p>
+  <h1>Graphify'dan kendi<br><em>MCP sunucumuza</em></h1>
+  <p class="lead">Mikroservis kod tabanımızın bilgisini AI agent'lara nasıl sunduğumuzu anlatıyoruz. Önce hazır bir aracı denedik, sınırlarına çarptık, sonra üstüne kendi katmanımızı ve bir MCP sunucusu kurduk. Bu sunum o yolda öğrendiklerimizin özeti.</p>
+</section>
+
+<!-- 2 -->
+<section class="slide" data-title="Problem">
+  <p class="eyebrow">Problem</p>
+  <h2>Bir alanı değiştirmeden önce <em>kimin etkileneceğini</em> bilmek istiyoruz</h2>
+  <p class="lead">Mikroservislerde bir değişikliğin etkisi tek bir repoda görünmez. Etki çoğu zaman başka bir servisin kodunda ya da bir config dosyasında ortaya çıkar.</p>
+  <ul>
+    <li>Sistemimiz çok sayıda repodan oluşuyor: Kotlin/Spring servisleri, bir Node BFF ve bir API gateway.</li>
+    <li>Servisler birbirine HTTP (Feign, WebClient) ve Kafka ile bağlı; topic adları ve URL'ler çoğu zaman cloud config'ten geliyor.</li>
+    <li>Bir AI agent grep ile arama yapabilir, ama hangi repoyu açacağını tahmin etmek zorunda kalır ve <b>neyi göremediğini</b> bize söyleyemez.</li>
+  </ul>
+  <div class="quote">Hedefimiz: agent'ın "bunu değiştirirsem kim kırılır?" sorusunu kanıtıyla cevaplayabilmesi.</div>
+</section>
+
+<!-- 3 -->
+<section class="slide" data-title="Graphify nedir">
+  <p class="eyebrow">Hazır araç</p>
+  <h2>Graphify, kod tabanını <em>sorgulanabilir bir graph</em>'a çeviren açık kaynak bir araç</h2>
+  <p class="lead">Kodu okuyup sınıflar, fonksiyonlar ve aralarındaki çağrılardan bir knowledge graph üretir. Agent bu graph'ı grep yerine sorgulayabilir.</p>
+  <ul>
+    <li>Kodu tree-sitter ile parse eder. Bu adımda LLM kullanılmaz, bu yüzden aynı kod her zaman aynı graph'ı üretir.</li>
+    <li>Doküman, PDF ve görseller için isteğe bağlı olarak bir LLM ile ek bir anlamsal analiz yapar.</li>
+    <li>Her kenara bir güven etiketi koyar: <span class="chip ok">EXTRACTED</span> kaynakta açıkça yazanı, <span class="chip warn">INFERRED</span> çıkarımla bulunanı gösterir.</li>
+  </ul>
+  <div class="flow"><span class="pill">detect</span><span class="arr">→</span><span class="pill">extract</span><span class="arr">→</span><span class="pill">build</span><span class="arr">→</span><span class="pill">cluster</span><span class="arr">→</span><span class="pill">analyze</span><span class="arr">→</span><span class="pill">report</span><span class="arr">→</span><span class="pill">export</span></div>
+</section>
+
+<!-- 4 -->
+<section class="slide" data-title="Monolitte Graphify">
+  <p class="eyebrow">Hazır araç</p>
+  <h2>Tek bir codebase'de, yani monolitte, <em>gerçekten güçlü</em></h2>
+  <p class="lead">Graphify'ın tasarım merkezi tek bir kod tabanı. Bütün kod tek bir graph'ta olduğunda yapıyı çok iyi özetleyebiliyor.</p>
+  <ul>
+    <li>Her şeyin içinden geçtiği merkezi sınıfları ("god node") ve birbirine sıkı bağlı alt sistemleri (community) otomatik olarak buluyor.</li>
+    <li><code>explain</code>, <code>path</code> ve <code>affected</code> komutlarıyla "bu sınıf ne yapıyor?", "A'dan B'ye nasıl gidiliyor?" ve "bunu değiştirirsem ne etkilenir?" sorularına cevap veriyor.</li>
+    <li>Bu yüzden yabancı bir projeye girerken bileşenlerin nasıl bağlandığını anlamak için çok iyi bir başlangıç noktası.</li>
+  </ul>
+  <p class="small">Kendi benchmark'larında (ERPNext, yaklaşık 1M satır, 6 soru) grep'ten daha iyi sonuç bildiriyorlar. Bu onların ölçümü; biz monolitte ölçmedik.</p>
+</section>
+
+<!-- 5 -->
+<section class="slide" data-title="Mikroservislerde sınırlar">
+  <p class="eyebrow">Sınırlar</p>
+  <h2>Mikroservislerde ise <em>üç önemli boşlukla</em> karşılaştık</h2>
+  <p class="lead">Graphify'ın ürettiği <code>graph.json</code> dosyasını açtık ve kendi sorularımıza cevap verip veremediğine baktık.</p>
+  <div class="cols c3">
+    <div class="card bad"><h3>Alanlar graph'ta yok</h3><p>Sınıflar graph'ta var ama DTO alanları ayrı birer düğüm değil. Bu yüzden "bu alanı kim okuyor?" sorusunun cevabı graph'ta bulunmuyor.</p></div>
+    <div class="card bad"><h3>Servisler arası bağ yok</h3><p>Bir Feign çağrısı ile başka repodaki endpoint, ya da Kafka producer ile consumer arasında kenar yok. İlişki repo sınırında bitiyor.</p></div>
+    <div class="card bad"><h3>Config kaynağı yok</h3><p>Bir topic adının ya da URL'in koddan mı, yerel bir dosyadan mı, yoksa cloud config'ten mi geldiğini söyleyemiyor.</p></div>
+  </div>
+  <p class="small">Bu bulgular test ettiğimiz sürüm (0.9.102) ve bizim senaryomuz için geçerli. Graphify'ın hosted ürünündeki cross-repo desteğini değerlendirmedik; yeni sürümlerde durum değişmiş olabilir.</p>
+</section>
+
+<!-- 6 -->
+<section class="slide" data-title="Karar: katman">
+  <p class="eyebrow">Karar</p>
+  <h2>Graphify'ı fork etmek yerine <em>yanına kendi katmanımızı</em> ekledik</h2>
+  <p class="lead">Graphify'ın iyi yaptığı işi tekrar yazmak istemedik. Eksik kalan bilgiyi ayrı extractor'larla çıkarıp aynı snapshot'a ekledik.</p>
+  <ul>
+    <li>Graphify'ı iskelet olarak kullanmaya devam ettik; yanına HTTP ve Kafka contract'larını, config değerlerini, DTO alanlarını ve gateway route'larını çıkaran kendi extractor'larımızı yazdık.</li>
+    <li>Repolar arasındaki eşleştirmeyi merkezi bir sunucu yapıyor ve her eşleşmenin neden kurulduğunu bir kanıt koduyla saklıyor.</li>
+    <li>Temel kuralımız şu: kanıtlayamadığımız bir ilişkiyi yazmıyoruz; emin olmadığımız durumu <span class="chip warn">PARTIAL</span> ya da <span class="chip bad">UNRESOLVED</span> olarak etiketliyoruz.</li>
+  </ul>
+</section>
+
+<!-- 7 -->
+<section class="slide" data-title="Bir sorunun yolculuğu">
+  <p class="eyebrow">Kendi katmanımızda bir örnek</p>
+  <h2>Boş bir cevap bize <em>ilk büyük dersi</em> verdi</h2>
+  <p class="lead">Soru şuydu: <code>SubscriptionPayment.price</code> alanını kim okuyor?</p>
+  <div class="cols c3">
+    <div class="card"><h3>1 · Boş cevap</h3><p>Kendi aracımız boş bir liste döndürdü (<code>fieldReaders: []</code>). İlk tepkimiz "demek ki kimse okumuyor" oldu, ama kaynak kodda açıkça bir okuma vardı.</p></div>
+    <div class="card warn"><h3>2 · Neden?</h3><p>İki sebep çıktı. Veri, kod değişmeden önce çıkarılmıştı, yani bayattı. Ayrıca Kotlin'in <code>apply { }</code> bloklarındaki erişimleri hiç yakalamıyorduk.</p></div>
+    <div class="card good"><h3>3 · Çözüm</h3><p>Her cevaba verinin hangi commit'ten geldiğini (<code>dataAsOf</code>) ekledik, tipi bilinmeyen erişimleri ayrı listeledik (<code>fieldMentions</code>) ve scope function desteği yazdık.</p></div>
+  </div>
+  <div class="quote">Boş bir cevap "kimse okumuyor" anlamına gelmez. Araç, neyi göremediğini de söylemeli.</div>
+</section>
+
+<!-- 8 -->
+<section class="slide" data-title="Neden MCP">
+  <p class="eyebrow">Karar</p>
+  <h2>Bu bilgiyi agent'lara bir <em>MCP sunucusu</em> olarak sunmaya karar verdik</h2>
+  <p class="lead">Elimizde zengin bir graph vardı; asıl soru bunu agent'ın kullanabileceği hâle nasıl getireceğimizdi. Alternatifleri tarttık.</p>
+  <table>
+    <thead><tr><th>Yaklaşım</th><th>Bizim için neden yetmedi</th></tr></thead>
+    <tbody>
+      <tr><td>Lokal <code>graph.json</code></td><td>Her geliştirici graph'ı kendisi üretmek zorunda kalır; ekip için paylaşılan bir servis olmaz.</td></tr>
+      <tr><td>RAG / vektör arama</td><td>Benzer metni bulur ama "kaç tane?" ya da "kim çağırıyor?" gibi sorulara kesin cevap vermez.</td></tr>
+      <tr><td>Doğrudan SQL</td><td>Agent'ın şemayı öğrenmesi gerekir; yanlış sorgu, yetki ve maliyet riski doğar.</td></tr>
+      <tr class="hl"><td>MCP sunucusu</td><td>Agent tool'ları kendisi keşfeder, şema protokolün parçasıdır, tek servis tüm ekibe hizmet eder. Bedeli: tool tasarımı artık bir arayüz tasarımıdır.</td></tr>
+    </tbody>
+  </table>
+  <p class="small">Graphify'ın da yerel (stdio) bir MCP sunucusu var. Bizim ihtiyacımız ise servisler arası ilişki, config bilgisi ve ekipçe paylaşılan bir HTTP servisiydi.</p>
+</section>
+
+<!-- 9 -->
+<section class="slide" data-title="Mimari">
+  <p class="eyebrow">İnşa</p>
+  <h2>Mimari dört parçadan oluşuyor ve <em>LLM yalnızca en uçta</em></h2>
+  <svg viewBox="0 0 1100 170" role="img" aria-label="Repolar, extractor, sunucu ve AI agent" style="margin:8px 0 18px">
+    <defs><marker id="m" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#928374"/></marker></defs>
+    <g font-family="ui-monospace,SF Mono,Menlo,monospace" font-size="19" text-anchor="middle" fill="#3c3836">
+      <rect x="2" y="30" width="200" height="110" rx="4" fill="#f2e5bc" stroke="#7c6f64" stroke-width="1.5"/><text x="102" y="74" font-weight="700">Repolar</text><text x="102" y="102" font-size="13" fill="#7c6f64">+ gateway route'ları</text><text x="102" y="122" font-size="13" fill="#7c6f64">+ cloud config</text>
+      <rect x="290" y="30" width="200" height="110" rx="4" fill="#f2e5bc" stroke="#7c6f64" stroke-width="1.5"/><text x="390" y="80" font-weight="700">Extractor</text><text x="390" y="108" font-size="13" fill="#7c6f64">Python · repo başına</text>
+      <rect x="578" y="30" width="200" height="110" rx="4" fill="#f2e5bc" stroke="#7c6f64" stroke-width="1.5"/><text x="678" y="80" font-weight="700">Sunucu</text><text x="678" y="108" font-size="13" fill="#7c6f64">Kotlin · MCP tool'ları</text>
+      <rect x="866" y="30" width="200" height="110" rx="4" fill="#f2e5bc" stroke="#af3a03" stroke-width="1.5"/><text x="966" y="80" font-weight="700">AI agent</text><text x="966" y="108" font-size="13" fill="#7c6f64">LLM burada</text>
+      <g stroke="#928374" stroke-width="2.5" fill="none" marker-end="url(#m)"><path d="M206 85H284"/><path d="M494 85H572"/><path d="M782 85H860"/></g>
+      <text x="245" y="72" font-size="13" fill="#928374">okur</text><text x="533" y="72" font-size="13" fill="#928374">yükler</text><text x="821" y="72" font-size="13" fill="#928374">MCP</text>
+    </g>
+  </svg>
+  <ul>
+    <li>Extractor her repo için ayrı çalışır; gateway route'larını ve cloud config değerlerini de okur ve sonucu bir snapshot olarak sunucuya yükler.</li>
+    <li>Sunucu snapshot'ları birbirine bağlar: hangi client hangi endpoint'i çağırıyor, hangi consumer hangi topic'i dinliyor.</li>
+    <li>Sunucuda LLM yok, bu yüzden aynı soru her zaman aynı cevabı verir. Akıl yürütmeyi agent yapar.</li>
+  </ul>
+</section>
+
+<!-- 10 -->
+<section class="slide" data-title="MCP nedir">
+  <p class="eyebrow">MCP</p>
+  <h2>MCP, AI uygulamalarının dış araçlarla konuştuğu <em>açık bir protokol</em></h2>
+  <div class="cols wide">
+    <ul>
+      <li>Bir tarafta AI uygulaması (client), diğer tarafta yetenek sunan sunucu var. Mesajlar JSON-RPC formatında gidip geliyor.</li>
+      <li>Client bağlanınca sunucudaki tool'ların adını, açıklamasını ve parametre şemasını alıyor. Model hangi tool'u çağıracağına <b>yalnızca bunlara bakarak</b> karar veriyor.</li>
+      <li>Yani tool adı, açıklaması ve parametreleri, agent'ın elindeki tek kullanım kılavuzu.</li>
+      <li>İki standart taşıma var: yerel süreç için stdio, paylaşılan servis için Streamable HTTP. Biz HTTP'yi seçtik.</li>
+    </ul>
+    <div style="display:grid;gap:12px">
+      <div class="card"><h3 lang="en">1 · initialize</h3><p>Client ve sunucu protokol sürümünü ve yeteneklerini paylaşır.</p></div>
+      <div class="card"><h3 lang="en">2 · tools/list</h3><p>Sunucu her tool için ad, açıklama ve parametre şemasını döner.</p></div>
+      <div class="card"><h3 lang="en">3 · tools/call</h3><p>Model bir tool seçer, sunucu çalıştırır ve sonucu JSON olarak döner.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 -->
+<section class="slide" data-title="Karar 1">
+  <p class="eyebrow">MCP tasarımı · 1</p>
+  <h2>Tool'u veri modeline göre değil, <em>agent'ın soracağı soruya</em> göre tasarla</h2>
+  <p class="lead">İlk tool setimiz veritabanımızın yapısını birebir yansıtıyordu. Agent'ın sorusuna cevap almak için birkaç tool'u art arda çağırması gerekiyordu.</p>
+  <div class="cols">
+    <div class="card bad"><h3>Önce</h3><p>Agent önce <code>find_node</code> ile düğümü arıyor, dönen referansla <code>analyze_impact</code> çağırıyordu. Bir oturumda 35 çağrı yapıldı; bunların 29'u yalnızca düğüm aramaktı.</p></div>
+    <div class="card good"><h3>Sonra</h3><p><code>where_used(name)</code> tool'unu ekledik: agent yalnızca ismi veriyor ve tek çağrıda cevabı alıyor. Ölçtüğümüzde soru başına çağrı sayısı 2.3–2.6'dan 1.67'ye düştü.</p></div>
+  </div>
+  <p class="small">Bedeli: daha geniş bir tool'un açıklaması uzar ve sınırı bulanıklaşır. Bu yaklaşım bizim soru dağılımımızda işe yaradı; evrensel bir kural değil.</p>
+</section>
+
+<!-- 12 -->
+<section class="slide" data-title="Karar 2">
+  <p class="eyebrow">MCP tasarımı · 2</p>
+  <h2>Tool'un her cevabı, agent'ın <em>bağlamında harcanan token</em>'dır</h2>
+  <p class="lead">Agent bir tool çağırdığında dönen her byte modelin bağlam penceresine (context window) girer. Cevap büyüdükçe daha çok token harcanır ve düşünmeye daha az yer kalır. Cevap çok büyükse agent onu hiç okuyamaz.</p>
+  <div class="cols wide">
+    <ul>
+      <li>Servis düzeyindeki bir sorunun cevabı 57 KB oldu; agent "çok büyük, okunamadı" diyerek vazgeçti.</li>
+      <li>Listeleri 25 kayıtla sınırladık; devamı varsa bunu <code>hasMore: true</code> ile açıkça söylüyoruz.</li>
+      <li>Her kayıtta tekrarlanan açıklamaları cevabın sonunda tek bir sözlüğe (<code>evidenceLegend</code>) taşıdık.</li>
+      <li>Ayrıntı gerekirse agent <code>detail=FULL</code> ile tamamını isteyebiliyor.</li>
+    </ul>
+<pre>{
+  <span class="k">"relationships"</span>: [ <span class="c">… 25 kayıt …</span> ],
+  <span class="k">"summary"</span>: <span class="s">"25 relationships:
+    7 VERIFIED, 18 UNRESOLVED."</span>,
+  <span class="k">"evidenceLegend"</span>: { <span class="c">…</span> },
+  <span class="k">"hasMore"</span>: true
+}</pre>
+  </div>
+  <p class="small">Sonuç: 25 ilişkilik bir cevap yaklaşık 31.8 KB'tan 14 KB'a indi (kabaca ölçtük).</p>
+</section>
+
+<!-- 13 -->
+<section class="slide" data-title="Karar 3">
+  <p class="eyebrow">MCP tasarımı · 3</p>
+  <h2>Bilinmeyeni gizleme, <em>cevabın içinde açıkça göster</em></h2>
+  <p class="lead">Agent bir boşlukla karşılaşınca onu kendi tahminiyle doldurur: isim benzerliğinden eşleştirme yapar ya da "bulunamadı"yı "yok" diye yorumlar. Bunu önlemek için belirsizliği verinin bir parçası yaptık.</p>
+  <ul>
+    <li>Her ilişki <span class="chip ok">VERIFIED</span><span class="chip warn">PARTIAL</span><span class="chip bad">UNRESOLVED</span> durumlarından biriyle ve bu kararın nedenini anlatan bir kanıt koduyla geliyor.</li>
+    <li>Her cevap, <code>dataAsOf</code> alanında verinin hangi branch ve commit'ten, ne zaman çıkarıldığını taşıyor.</li>
+    <li><code>valueOrigin</code>, bir topic adının kodda mı, yerel dosyada mı, yoksa cloud config'te mi tanımlandığını söylüyor. Böylece değişikliğin nerede yapılacağı belli oluyor.</li>
+  </ul>
+  <p class="small">Bu yaklaşım halüsinasyonu tamamen bitirmez; ama modelin boşluğu kendi tahminiyle doldurma ihtiyacını azaltır.</p>
+</section>
+
+<!-- 14 -->
+<section class="slide" data-title="Ölçüm">
+  <p class="eyebrow">Ölçüm</p>
+  <h2>Aracımızı <em>yalnızca dosya okuyan</em> bir agent'la karşılaştırdık</h2>
+  <p class="lead">Aynı modeli iki şekilde çalıştırdık: bir kez yalnızca dosya okuyarak, bir kez de bizim MCP tool'larımızla. Her soru ayrı bir alt-agent'ta çalıştı.</p>
+  <div class="cols">
+    <div class="card"><h3>15 basit ve orta soru</h3>
+      <p style="font-size:26px;font-weight:750;margin-bottom:10px">Kazanç olmadı.</p>
+      <p>Tek bir grep'in çözebildiği sorularda graph tool ek avantaj sağlamadı. Medyan token 171k'ya karşı 161k, doğruluk 13/15'e karşı 12/15 oldu.</p></div>
+    <div class="card"><h3>8 iç içe, çok repolu soru</h3>
+      <div class="bars">
+        <div class="bar"><span>Graph tool</span><div class="t g" style="width:168px">1.68M token</div></div>
+        <div class="bar"><span>Dosya okuma</span><div class="t f" style="width:280px">2.80M token</div></div>
+      </div>
+      <p>Yaklaşık %40 daha az token harcandı ve süre 267 saniyeden 128 saniyeye indi. Doğrulukta ise graph tool biraz geride kaldı (7/8'e karşı 7.5/8).</p></div>
+  </div>
+  <p class="small">Token, alt-agent'ın toplam bağlamıdır. Tek koşu ve küçük örneklem; doğru cevapların bir kısmı graph'ın kendi verisinden türetildi. Bu sonuçları keşif niteliğinde okuyun.</p>
+</section>
+
+<!-- 15 -->
+<section class="slide" data-title="Zorlandıklarımız">
+  <p class="eyebrow">Dersler</p>
+  <h2>En çok <em>zorlandığımız</em> yerler</h2>
+  <div class="cols">
+    <div class="card"><h3>Bayat veri</h3><p>Extractor çalışma dizinindeki kodu okuyor. Biri branch değiştirdiğinde cevaplar sessizce eskiyordu; bu yüzden her cevaba <code>dataAsOf</code> ekledik.</p></div>
+    <div class="card"><h3>Config de kodun parçası</h3><p>Kafka broker adresi beklediğimiz standart Spring anahtarında değil, projeye özel bir anahtardaydı. Config'i okumadan servisler arası bağı doğru kuramıyorsunuz.</p></div>
+    <div class="card"><h3>WAF yanlış alarmı</h3><p>Snapshot yüklemesi 403 hatası aldı. Sıkıştırılmış veride tesadüfen oluşan <code>../</code> baytları saldırı sanılmıştı; ikili aramayla bulup sıkıştırma seviyesini değiştirerek çözdük.</p></div>
+    <div class="card"><h3>Kotlin scope function'ları</h3><p><code>apply { }</code> ve <code>with(x) { }</code> bloklarında alıcı nesne yazılmıyor. Bu örtük alıcıyı bağladık ama sonucu daha düşük güvenle etiketledik.</p></div>
+  </div>
+</section>
+
+<!-- 16 -->
+<section class="slide" data-title="Kurma yolu">
+  <p class="eyebrow">Dersler</p>
+  <h2>Böyle bir sistemi kurmak isteyene <em>önerdiğimiz yol</em></h2>
+  <p class="lead">Geriye dönüp baktığımızda işe yarayan sıra bu oldu. Her adım bir öncekinin çıktısına dayanıyor.</p>
+  <div class="steps">
+    <div class="step"><b>1</b>Agent'ın gerçekten soracağı soruları toplayın. Tasarımın ölçütü bu sorular olacak.</div>
+    <div class="step"><b>2</b>Hazır bir aracı deneyin ve onun gerçek çıktısını kendi sorularınızla karşılaştırın.</div>
+    <div class="step"><b>3</b>Yalnızca kanıtlayabildiğiniz bilgiyi çıkarın; emin olmadığınızı etiketleyin.</div>
+    <div class="step"><b>4</b>Tool'ları bu sorulara göre tasarlayın ve cevapları küçük tutun.</div>
+    <div class="step"><b>5</b>Her çağrıyı loglayın ve aracı bir baseline'a karşı ölçün.</div>
+  </div>
+</section>
+
+<!-- 17 -->
+<section class="slide" data-title="Checklist">
+  <p class="eyebrow">Dersler</p>
+  <h2>Kendi MCP sunucunuz için <em>altı pratik kural</em></h2>
+  <div class="cols">
+    <ol class="num">
+      <li>Bir soruyu tek bir tool çağrısıyla cevaplanabilir yapın; "önce ara, sonra işle" zincirlerinden kaçının.</li>
+      <li>Her listeyi sınırlayın ve kaç kaydın dışarıda kaldığını açıkça söyleyin.</li>
+      <li>Emin olmadığınız sonuçları etiketleyin; bir boşluk, boş sonuç gibi görünmesin.</li>
+    </ol>
+    <ol class="num" start="4" style="counter-reset:n 3">
+      <li>Sunucuyu deterministik tutun; LLM istemci tarafında kalsın.</li>
+      <li>Tool çağrılarını loglayın; uzun çağrı zincirleri eksik bir tool'a işaret eder.</li>
+      <li>Yaptığınız değişikliğin işe yarayıp yaramadığını bir baseline'a karşı ölçün.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- 18 -->
+<section class="slide" data-title="Geliştirilebilir yerler">
+  <p class="eyebrow">Dersler</p>
+  <h2>Hâlâ <em>geliştirmemiz gereken</em> yerler</h2>
+  <ul>
+    <li>Node/TypeScript tarafında alan okumalarını henüz yakalamıyoruz; BFF'teki bir okuma bu yüzden kaçtı.</li>
+    <li><code>find_dependencies</code> ve <code>find_path</code> tool'ları şimdilik servis ya da repo adıyla çalışmıyor.</li>
+    <li>Benchmark'ı birden fazla koşuyla ve graph'tan bağımsız doğru cevaplarla tekrarlamamız gerekiyor.</li>
+    <li>Extract işlemini CI'a bağlayıp veriyi otomatik tazelemek istiyoruz; bayat veri hâlâ en büyük riskimiz.</li>
+  </ul>
+</section>
+
+<!-- 19 -->
+<section class="slide" data-title="Demo">
+  <p class="eyebrow">Demo</p>
+  <h1>Demo</h1>
+</section>
+
+<!-- 20 -->
+<section class="slide" data-title="Sorular">
+  <p class="eyebrow">Kapanış</p>
+  <h1>Sorular?</h1>
+  <p class="lead">Kısaca: <b>kanıtla</b>, bilinmeyeni <b>etiketle</b> ve her değişikliği bir baseline'a karşı <b>ölç</b>.</p>
+</section>
+
+<!-- B1 -->
+<section class="slide" data-title="Ek · Kaynaklar">
+  <p class="eyebrow">Ek</p>
+  <h2>Kaynaklar</h2>
+  <ul>
+    <li><a href="https://github.com/Graphify-Labs/graphify">Graphify</a>: README, ARCHITECTURE ve BENCHMARKS belgeleri (branch <code>v8</code>, release v0.9.132). Biz <code>0.9.102</code> sürümüyle test ettik.</li>
+    <li><a href="https://modelcontextprotocol.io">Model Context Protocol</a>: specification 2026-07-28.</li>
+    <li><a href="https://tree-sitter.github.io/tree-sitter/">tree-sitter</a>: Graphify'ın ve bizim extractor'larımızın kullandığı parser.</li>
+  </ul>
+</section>
+
+</div>
+</main>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const stage = document.querySelector('.stage');
+  const deck = document.querySelector('.deck');
+  const bar = document.getElementById('bar'), count = document.getElementById('count');
+  const live = document.getElementById('live');
+  slides.forEach((s, k) => s.dataset.n = '[' + (k + 1) + '/' + slides.length + ']');
+  let i = 0;
+
+  function render(){
+    slides.forEach((s, k) => s.classList.toggle('active', k === i));
+    bar.style.width = ((i + 1) / slides.length * 100) + '%';
+    count.textContent = (i + 1) + ' / ' + slides.length;
+    live.textContent = 'Slayt ' + (i + 1) + ' / ' + slides.length + ': ' + (slides[i].dataset.title || '');
+    if (location.hash !== '#' + (i + 1)) history.replaceState(null, '', '#' + (i + 1));
+  }
+  function go(n){ i = Math.max(0, Math.min(slides.length - 1, n)); render(); }
+  function fit(){
+    const narrow = innerWidth < 760;
+    document.body.classList.toggle('scroll', narrow);
+    if (narrow){ stage.style.transform = ''; return; }
+    stage.style.transform = 'scale(' + Math.min(innerWidth / 1280, innerHeight / 720) + ')';
+  }
+  function fromHash(){ const n = parseInt(location.hash.slice(1), 10); if (n) i = Math.max(0, Math.min(slides.length - 1, n - 1)); }
+
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(k)) { e.preventDefault(); go(i + 1); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); go(i - 1); }
+    else if (k === 'Home') go(0);
+    else if (k === 'End') go(slides.length - 1);
+    else if (k === 'f' || k === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
+    else if (k === 'p' || k === 'P') { document.body.classList.toggle('printall'); }
+  });
+  let x0 = null, y0 = null;
+  addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  addEventListener('touchend', e => {
+    if (x0 === null || document.body.classList.contains('scroll')) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(i + (dx < 0 ? 1 : -1));
+    x0 = null;
+  }, { passive: true });
+  deck.addEventListener('click', e => {
+    if (document.body.classList.contains('scroll') || e.target.closest('a,pre,table')) return;
+    const r = deck.getBoundingClientRect(); go(i + (e.clientX > r.left + r.width / 2 ? 1 : -1));
+  });
+  addEventListener('resize', fit);
+  addEventListener('hashchange', () => { fromHash(); render(); });
+  if (/[?&]print-pdf/.test(location.search)) document.body.classList.add('printall');
+  fromHash(); fit(); render(); deck.focus();
+})();
+</script>
+</body>
+</html>
