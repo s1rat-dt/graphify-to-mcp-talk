@@ -203,12 +203,12 @@ body.printall .slide{display:flex;position:relative;margin:0 auto 20px}
   <h2>Bu bilgiyi agent'lara bir <em>MCP sunucusu</em> olarak sunmaya karar verdik</h2>
   <p class="lead">Elimizde zengin bir graph vardı; asıl soru bunu agent'ın kullanabileceği hâle nasıl getireceğimizdi. Alternatifleri tarttık.</p>
   <table>
-    <thead><tr><th>Yaklaşım</th><th>Bizim için neden yetmedi</th></tr></thead>
+    <thead><tr><th>Yaklaşım</th><th>İyi yaptığı</th><th>Bizim için eksiği</th></tr></thead>
     <tbody>
-      <tr><td>Lokal <code>graph.json</code></td><td>Her geliştirici graph'ı kendisi üretmek zorunda kalır; ekip için paylaşılan bir servis olmaz.</td></tr>
-      <tr><td>RAG / vektör arama</td><td>Benzer metni bulur ama "kaç tane?" ya da "kim çağırıyor?" gibi sorulara kesin cevap vermez.</td></tr>
-      <tr><td>Doğrudan SQL</td><td>Agent'ın şemayı öğrenmesi gerekir; yanlış sorgu, yetki ve maliyet riski doğar.</td></tr>
-      <tr class="hl"><td>MCP sunucusu</td><td>Agent tool'ları kendisi keşfeder, şema protokolün parçasıdır, tek servis tüm ekibe hizmet eder. Bedeli: tool tasarımı artık bir arayüz tasarımıdır.</td></tr>
+      <tr><td>Lokal <code>graph.json</code></td><td>Kurulumu en kolay yol; dosyayı agent'a verirsin, biter.</td><td>Her geliştirici graph'ı kendisi üretir; ekipçe paylaşılan, güncel tek bir kaynak olmaz.</td></tr>
+      <tr><td>RAG / vektör arama</td><td>"Ödeme iadesi nerede yapılıyor?" gibi bulanık sorularda ilgili kodu hızla bulur.</td><td>Sonuç "en benzer parçalar"dır. "Bu endpoint'i kim çağırıyor?" sorusunda bazı çağıranları kaçırabilir ve eksik listeyi tam gibi sunar.</td></tr>
+      <tr><td>Agent'a doğrudan SQL</td><td>Esnektir: agent her soruyu kendi sorgusuyla sorabilir, bizim ayrıca tool yazmamız gerekmez.</td><td>Agent her seferinde tabloları baştan keşfeder; hatalı bir join yanlış ama emin görünen bir cevap üretir. Veritabanı erişimini de agent'a açmış oluruz.</td></tr>
+      <tr class="hl"><td>MCP sunucusu</td><td>Sık sorulan soruları hazır, test edilmiş tool'lara çeviririz; agent bunları kendisi keşfeder.</td><td>Tool tasarımı artık bir API tasarımıdır; iyi isim, iyi açıklama ve bakım ister.</td></tr>
     </tbody>
   </table>
   <p class="small">Graphify'ın da yerel (stdio) bir MCP sunucusu var. Bizim ihtiyacımız ise servisler arası ilişki, config bilgisi ve ekipçe paylaşılan bir HTTP servisiydi.</p>
@@ -328,9 +328,9 @@ body.printall .slide{display:flex;position:relative;margin:0 auto 20px}
   <h2>En çok <em>zorlandığımız</em> yerler</h2>
   <div class="cols">
     <div class="card"><h3>Bayat veri</h3><p>Extractor çalışma dizinindeki kodu okuyor. Biri branch değiştirdiğinde cevaplar sessizce eskiyordu; bu yüzden her cevaba <code>dataAsOf</code> ekledik.</p></div>
-    <div class="card"><h3>Config de kodun parçası</h3><p>Kafka broker adresi beklediğimiz standart Spring anahtarında değil, projeye özel bir anahtardaydı. Config'i okumadan servisler arası bağı doğru kuramıyorsunuz.</p></div>
+    <div class="card"><h3>Config de kodun parçası</h3><p>Feign, WebClient ya da Kafka çağrısının hangi servise gittiği koddan değil, config'teki URL ve broker adresinden anlaşılır. Config'ten kesin çıkmayan eşleşmeleri tahmin etmiyor, arayüzde onaya sunuyoruz.</p></div>
     <div class="card"><h3>WAF yanlış alarmı</h3><p>Snapshot yüklemesi 403 hatası aldı. Sıkıştırılmış veride tesadüfen oluşan <code>../</code> baytları saldırı sanılmıştı; ikili aramayla bulup sıkıştırma seviyesini değiştirerek çözdük.</p></div>
-    <div class="card"><h3>Kotlin scope function'ları</h3><p><code>apply { }</code> ve <code>with(x) { }</code> bloklarında alıcı nesne yazılmıyor. Bu örtük alıcıyı bağladık ama sonucu daha düşük güvenle etiketledik.</p></div>
+    <div class="card"><h3>Kotlin scope function'ları</h3><p><code>order.apply { status = PAID }</code> satırında <code>status</code>'un <code>order</code>'a ait olduğu yazılmaz, bağlamdan anlaşılır. Bu alanı <code>order</code>'a bağladık ama tahmine dayandığı için daha düşük güvenle işaretledik.</p></div>
   </div>
 </section>
 
