@@ -371,10 +371,11 @@ body.printall .slide{display:flex;position:relative;margin:0 auto 20px}
   <p class="eyebrow">Dersler</p>
   <h2>Hâlâ <em>geliştirmemiz gereken</em> yerler</h2>
   <ul>
-    <li>Node/TypeScript tarafında alan okumalarını henüz yakalamıyoruz; BFF'teki bir okuma bu yüzden kaçtı.</li>
-    <li><code>find_dependencies</code> ve <code>find_path</code> tool'ları şimdilik servis ya da repo adıyla çalışmıyor.</li>
-    <li>Benchmark'ı birden fazla koşuyla ve graph'tan bağımsız doğru cevaplarla tekrarlamamız gerekiyor.</li>
-    <li>Extract işlemini CI'a bağlayıp veriyi otomatik tazelemek istiyoruz; bayat veri hâlâ en büyük riskimiz.</li>
+    <li><strong>Node/TypeScript desteği:</strong> Node servislerinde alan okumalarını ve endpoint'lerin dönüş tiplerini de çıkarmalıyız; böylece BFF katmanı da Java/Kotlin servisleri kadar ayrıntılı görünür.</li>
+    <li><strong>RabbitMQ desteği:</strong> RabbitMQ tanımlarını zaten topluyoruz; sıradaki adım exchange, routing key ve queue üzerinden producer ile consumer'ı birbirine bağlamak.</li>
+    <li><strong>Servis düzeyinde sorular:</strong> <code>find_dependencies</code> ve <code>find_path</code> tool'ları doğrudan servis adıyla da çalışmalı.</li>
+    <li><strong>Güvenilir ölçüm:</strong> Benchmark'ı birden fazla koşuyla ve graph'tan bağımsız doğru cevaplarla tekrarlamalıyız.</li>
+    <li><strong>Otomatik tazeleme:</strong> Extract işlemini CI'a bağlayıp veriyi her merge'de güncellemeliyiz.</li>
   </ul>
 </section>
 
